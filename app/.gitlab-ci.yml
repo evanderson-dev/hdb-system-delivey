@@ -1,0 +1,97 @@
+stages:
+  - test
+  - sast
+  - dependency_check
+  - build
+  - review
+  - stage
+  - dast
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  SECRET_KEY: "ci-test-secret"
+  DATABASE_URL: "sqlite:///:memory:"
+
+cache:
+  paths:
+    - .cache/pip
+
+unit_tests:
+  stage: test
+  image: python:3.12-slim
+  before_script:
+    - python -m pip install --upgrade pip
+    - pip install -r requirements-dev.txt
+  script:
+    - pytest -q
+
+bandit_sast:
+  stage: sast
+  image: python:3.12-slim
+  before_script:
+    - python -m pip install --upgrade pip
+    - pip install bandit==1.7.10
+  script:
+    - bandit -r todo_project -x tests -f json -o bandit-report.json
+  artifacts:
+    when: always
+    paths:
+      - bandit-report.json
+
+dependency_check:
+  stage: dependency_check
+  image:
+    name: owasp/dependency-check:latest
+    entrypoint: [""]
+  script:
+    - /usr/share/dependency-check/bin/dependency-check.sh --project "task-manager-flask" --scan . --format HTML --out .
+  artifacts:
+    when: always
+    paths:
+      - dependency-check-report.html
+
+docker_build:
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+  script:
+    - docker build -t task-manager-flask:$CI_COMMIT_SHORT_SHA .
+
+review_app:
+  stage: review
+  image: alpine:3.20
+  script:
+    - echo "Criar ambiente temporario de review para merge request."
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+deploy_stage:
+  stage: stage
+  image: alpine:3.20
+  script:
+    - echo "Deploy manual no ambiente de stage."
+  environment:
+    name: stage
+  when: manual
+
+zap_dast:
+  stage: dast
+  image:
+    name: ghcr.io/zaproxy/zaproxy:stable
+    entrypoint: [""]
+  script:
+    - echo "Executar OWASP ZAP contra a URL de stage configurada em STAGE_URL."
+    - test -n "$STAGE_URL"
+    - zap-baseline.py -t "$STAGE_URL" -r zap-report.html
+  artifacts:
+    when: always
+    paths:
+      - zap-report.html
+  allow_failure: true
+  rules:
+    - if: '$STAGE_URL'

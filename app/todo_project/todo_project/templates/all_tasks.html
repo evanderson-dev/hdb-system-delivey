@@ -1,0 +1,61 @@
+{% extends "layout.html" %}
+
+{% block content %}
+
+<form method="GET" action="{{ url_for('all_tasks') }}" class="form-inline mb-3">
+    <input
+        type="search"
+        name="q"
+        class="form-control mr-2"
+        value="{{ search_term }}"
+        placeholder="Search tasks"
+        aria-label="Search tasks"
+    >
+    <button type="submit" class="btn btn-primary mr-2">Search</button>
+    {% if search_term %}
+    <a href="{{ url_for('all_tasks') }}" class="btn btn-outline-secondary">Clear</a>
+    {% endif %}
+</form>
+
+<!-- View All Tasks -->
+{% if tasks %}
+<table class="table table-bordered">
+    <thead>
+        <tr class="text-center">
+            <th scope="col">#</th>
+            <th scope="col" style="vertical-align: middle;">Task</th>
+            <th scope="col" style="width: 90px;">Update</th>
+            <th scope="col" style="width: 90px;">Delete</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for task in tasks %}
+        <tr>
+            <th scope="row" class="text-center">{{ loop.index }}</th>
+            <td>{{ task.content }}</td>
+            <td class="text-center">
+                <a href="{{ url_for('update_task', task_id=task.id) }}" class="btn btn-outline-secondary btn-sm">Update</a>
+            </td>
+            
+            <td class="text-center">
+                <form method="POST" action="{{ url_for('delete_task', task_id=task.id) }}">
+                    {{ delete_form.hidden_tag() }}
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<legend>No Tasks to Display</legend>
+<p class="text-muted">
+    {% if search_term %}
+    No tasks matched your search.
+    {% else %}
+    Click <a href="{{ url_for('add_task') }}">here</a> to Add Task
+    {% endif %}
+</p>
+{% endif %}
+
+{% endblock %}
